@@ -18,7 +18,8 @@ int main(int argc, char *argv[]){
     SDL_Renderer * renderer = NULL;
     SDL_Texture * textura = NULL;
     SDL_WindowFlags flag = 0;
-    
+    SDL_Event event;
+
     Emulador emu;
     initEmulator(&emu);
 
@@ -77,8 +78,15 @@ int main(int argc, char *argv[]){
         bool error = false;
         emu.memoria[0x1FF] = 1;
         int n = emu.legacy_mode ? 50 : 10;
-        while(!error){
+        while(!error && emu.running){
             // printStatus(&emu);
+            while (SDL_PollEvent(&event)){
+                if(event.type == SDL_EVENT_QUIT){
+                    stopEmulator(&emu);
+                }
+                keyPadProcess(&emu, &event);
+            }
+            
             uint64_t startfreq = SDL_GetPerformanceCounter();
             for(int i = 0; i < n; i++){
                 execStatus = OK;
@@ -106,6 +114,11 @@ int main(int argc, char *argv[]){
                 double time_left = Target_FPS - time;
                 SDL_DelayNS((Uint64)(time_left * 1e9));
             }
+
+            if(!emu.running){
+                printf("\nEmulador finalizado\n");
+                break;
+            }
         }
         
     } else{
@@ -113,5 +126,7 @@ int main(int argc, char *argv[]){
     }
 
     fclose(arquivo);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
     return 0;
 }

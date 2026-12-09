@@ -42,3 +42,65 @@ void printDisplay(Emulador * param,  SDL_Texture * texture, SDL_Renderer * rende
     SDL_RenderTexture(renderer, texture, NULL, NULL);
     SDL_RenderPresent(renderer);
 }
+
+
+void keyPadProcess(Emulador * param, SDL_Event * event){
+    if(event->type != SDL_EVENT_KEY_DOWN && event->type != SDL_EVENT_KEY_UP){
+        return;
+    }
+
+    bool pressionado = event->key.down;
+
+    switch (event->key.scancode){
+    case SDL_SCANCODE_X:
+        param->teclas[0] = pressionado;
+        break;
+    case SDL_SCANCODE_1:
+        param->teclas[1] = pressionado;
+        break;
+    case SDL_SCANCODE_2:
+        param->teclas[2] = pressionado;
+        break;
+    case SDL_SCANCODE_3:
+        param->teclas[3] = pressionado;
+        break;
+    case SDL_SCANCODE_Q:
+        param->teclas[4] = pressionado;
+        break;
+    case SDL_SCANCODE_W:
+        param->teclas[5] = pressionado;
+        break;
+    case SDL_SCANCODE_E:
+        param->teclas[6] = pressionado;
+        break;
+    case SDL_SCANCODE_A:
+        param->teclas[7] = pressionado;
+        break;
+    case SDL_SCANCODE_S:
+        param->teclas[8] = pressionado;
+        break;
+    case SDL_SCANCODE_D:
+        param->teclas[9] = pressionado;
+        break;
+    case SDL_SCANCODE_Z:
+        param->teclas[0xA] = pressionado;
+        break;
+    case SDL_SCANCODE_C:
+        param->teclas[0xB] = pressionado;
+        break;
+    case SDL_SCANCODE_4:
+        param->teclas[0xC] = pressionado;
+        break;
+    case SDL_SCANCODE_R:
+        param->teclas[0xD] = pressionado;
+        break;
+    case SDL_SCANCODE_F:
+        param->teclas[0xE] = pressionado;
+        break;
+    case SDL_SCANCODE_V:
+        param->teclas[0xF] = pressionado;
+        break;
+    default:
+        break;
+    }
+}

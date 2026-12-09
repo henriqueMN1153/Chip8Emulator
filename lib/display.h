@@ -6,9 +6,10 @@
 
 #include "Emulador.h"
 #include<SDL3/SDL.h>
+#include<stdbool.h>
 
 bool initDisplay(SDL_Window ** window, SDL_Renderer ** renderer, SDL_WindowFlags flags, SDL_Texture ** texture);
 void printDisplay(Emulador * param,  SDL_Texture * texture, SDL_Renderer * renderer);
-void keyPadProcess(Emulador * param);
+void keyPadProcess(Emulador * param, SDL_Event * event);
 
 #endif // !DISPLAY

@@ -19,6 +19,7 @@ void initEmulator(Emulador * param){
     param->DT = 0x0;
     param->ST = 0x0;
     param->legacy_mode = false;
+    param->running = true;
     memset(param->memoria, 0,sizeof(param->memoria));
     memset(param->regV, 0,sizeof(param->regV));
     memset(param->pilha, 0,sizeof(param->pilha));
@@ -633,4 +634,8 @@ void runEmulator(Emulador * param, char * comando, uint16_t * opcode, uint8_t * 
         *errorStatus = true;
     }
     // printScreen(param);
+}
+
+void stopEmulator(Emulador * param){
+    param->running = false;
 }

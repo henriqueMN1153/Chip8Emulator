@@ -13,6 +13,7 @@ typedef struct Emulador{
     bool tela[HEIGHT][WIDTH];
     bool teclas[16];
     bool legacy_mode;
+    bool running;
     uint8_t memoria[MEMORY_S];
     uint16_t pilha [STACK_S];
     uint8_t posPilha;
@@ -78,4 +79,6 @@ typedef enum TimerStatus{
 TimerStatus decTimers(Emulador * param);
 
 void runEmulator(Emulador * param, char * comando, uint16_t * opcode, uint8_t * nibble, uint16_t * sysCountStamp, ExecuteStatus * execStatus, bool * errorStatus);
+
+void stopEmulator(Emulador * param);
 #endif // !EMULATOR
