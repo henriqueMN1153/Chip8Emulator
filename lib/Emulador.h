@@ -8,10 +8,11 @@
 #define START_ADDR 0x200
 #define WIDTH 64
 #define HEIGHT 32
+#define KEYBOARD_LENGTH 16
 
 typedef struct Emulador{
     bool tela[HEIGHT][WIDTH];
-    bool teclas[16];
+    bool teclas[KEYBOARD_LENGTH];
     bool legacy_mode;
     bool running;
     uint8_t memoria[MEMORY_S];
@@ -38,7 +39,8 @@ typedef enum ExecuteStatus{
     NOT_IMPLEMENTED,
     MEMORY_OUT_OF_BOUNDS,
     KEYBOARD_OUT_OF_BOUNDS,
-    DRAW_EXECUTED
+    DRAW_EXECUTED,
+    WAITING_FOR_KEY
 } ExecuteStatus;
 
 ExecuteStatus execute(Emulador * param, uint8_t nibble[4]);
@@ -70,13 +72,7 @@ void printStatus(Emulador * param);
  */
 void printScreen(Emulador * param);
 
-typedef enum TimerStatus{
-    CHILL,
-    DELAY_TIMER_UNDERFLOW,
-    SOUND_TIMER_UNDERFLOW
-} TimerStatus;
-
-TimerStatus decTimers(Emulador * param);
+void decTimers(Emulador * param);
 
 void runEmulator(Emulador * param, char * comando, uint16_t * opcode, uint8_t * nibble, uint16_t * sysCountStamp, ExecuteStatus * execStatus, bool * errorStatus);
 

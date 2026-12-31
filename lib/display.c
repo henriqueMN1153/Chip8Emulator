@@ -1,7 +1,8 @@
 #include "display.h"
+#include <string.h>
 
 bool initDisplay(SDL_Window ** window, SDL_Renderer ** renderer, SDL_WindowFlags flags, SDL_Texture ** texture){
-    if(!SDL_Init(SDL_INIT_VIDEO)){
+    if(!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)){
         SDL_Log("Erro ao inicializar SDL3: %s", SDL_GetError());
         return false;
     }
@@ -45,6 +46,11 @@ void printDisplay(Emulador * param,  SDL_Texture * texture, SDL_Renderer * rende
 
 
 void keyPadProcess(Emulador * param, SDL_Event * event){
+    if(event->type == SDL_EVENT_WINDOW_FOCUS_LOST){
+        memset(param->teclas, false, sizeof(param->teclas));
+        return;
+    }
+
     if(event->type != SDL_EVENT_KEY_DOWN && event->type != SDL_EVENT_KEY_UP){
         return;
     }

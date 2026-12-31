@@ -49,35 +49,57 @@ int main(int argc, char *argv[]){
         return 1;
     }
 
-    int conf = 0;
+    const SDL_AudioSpec audioSpec = {
+        SDL_AUDIO_F32,
+        1,
+        44100
+    };
 
-    printf("Escolha a configuração que quer rodar o emulador(padrão 1):\n");
-    printf("1. Antiga\n");
-    printf("2. Recente\n");
-    scanf("%d", &conf);
-    getchar();
+    SDL_AudioStream * audioStream = SDL_OpenAudioDeviceStream(
+        SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
+        &audioSpec,
+        NULL,
+        NULL
+    );
 
-    if(conf > 2 || conf <= 0){
-        printf("Opção inválida, selecionado opção 1");
-        conf = 1;
+    if(audioStream == NULL){
+        printf("ERRO AO INICIAR O AUDIO: %s", SDL_GetError());
+    } else{
+        SDL_ResumeAudioStreamDevice(audioStream);
     }
 
-    emu.legacy_mode = conf == 1 ? true : false; 
+    // int conf = 0;
+
+    // printf("Escolha a configuração que quer rodar o emulador(padrão 1):\n");
+    // printf("1. Antiga\n");
+    // printf("2. Recente\n");
+    // scanf("%d", &conf);
+    // getchar();
+
+    // if(conf > 2 || conf <= 0){
+    //     printf("Opção inválida, selecionado opção 1");
+    //     conf = 1;
+    // }
+
+    // emu.legacy_mode = conf == 1 ? true : false;
+    
+    emu.legacy_mode = true;
     
     char  comando[50]; 
     uint16_t opcode = 0x0;
     uint8_t nibble[4];
     uint16_t sysCountStamp = 0x0;
     ExecuteStatus execStatus = OK;
-    TimerStatus timerStatus = CHILL;
-    const double freq = (double)SDL_GetPerformanceFrequency();
-    const double Target_FPS = 1.0/60.0;  
- 
+    
     fseek(arquivo, 0, SEEK_SET);
     if(fread(&emu.memoria[START_ADDR], 1 , tamanho, arquivo) == tamanho){
         bool error = false;
         emu.memoria[0x1FF] = 1;
         int n = emu.legacy_mode ? 50 : 10;
+        double timerAccumulator = 0.0;
+        uint64_t previousCounter = SDL_GetPerformanceCounter();
+        const double freq = (double)SDL_GetPerformanceFrequency();
+        const double timerPeriod  = 1.0/60.0;  
         while(!error && emu.running){
             // printStatus(&emu);
             while (SDL_PollEvent(&event)){
@@ -87,10 +109,14 @@ int main(int argc, char *argv[]){
                 keyPadProcess(&emu, &event);
             }
             
-            uint64_t startfreq = SDL_GetPerformanceCounter();
+            uint64_t frameStart = SDL_GetPerformanceCounter();
             for(int i = 0; i < n; i++){
                 execStatus = OK;
                 runEmulator(&emu, comando, &opcode, nibble, &sysCountStamp, &execStatus, &error);
+
+                if(execStatus == WAITING_FOR_KEY){
+                    break;
+                }
                 if(emu.legacy_mode){
                     if(error || execStatus == DRAW_EXECUTED){
                         break;
@@ -102,17 +128,23 @@ int main(int argc, char *argv[]){
                 }
             }
             printDisplay(&emu, textura, renderer);
-            uint64_t finalFreq = SDL_GetPerformanceCounter();
-            double time = (double)(finalFreq - startfreq)/freq;
-            timerStatus = decTimers(&emu);
-            if(timerStatus == DELAY_TIMER_UNDERFLOW){
-                printf("\nErro de DELAY_TIMER_UNDERFLOW: houve uma tentativa de decrementar o valor do timer do delay para o valor menor que zero\n");
-            } else if(timerStatus == SOUND_TIMER_UNDERFLOW){
-                printf("\nErro de SOUND_TIMER_UNDERFLOW: houve uma tentativa de decrementar o valor do timer do som para o valor menor que zero\n");
+            uint64_t frameEnd = SDL_GetPerformanceCounter();
+            double frameTime = (double)(frameEnd - frameStart) / freq;
+
+            if(frameTime < timerPeriod){
+                double timeLeft = timerPeriod - frameTime;
+                SDL_DelayNS((Uint64)(timeLeft * 1e9));
             }
-            if(time < Target_FPS){
-                double time_left = Target_FPS - time;
-                SDL_DelayNS((Uint64)(time_left * 1e9));
+
+            uint64_t now = SDL_GetPerformanceCounter();
+            double elapsed = (double)(now - previousCounter)/freq;
+            previousCounter = now;
+            timerAccumulator += elapsed;
+
+
+            while(timerAccumulator >= timerPeriod){
+                decTimers(&emu);
+                timerAccumulator -= timerPeriod;
             }
 
             if(!emu.running){
@@ -127,6 +159,7 @@ int main(int argc, char *argv[]){
 
     fclose(arquivo);
     SDL_DestroyWindow(window);
+    SDL_DestroyAudioStream(audioStream);
     SDL_Quit();
     return 0;
 }
