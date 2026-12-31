@@ -4,38 +4,42 @@ Projeto de estudo sobre emulação CHIP-8, escrito em C. O programa carrega uma 
 
 ## Estado do projeto
 
-O núcleo já implementa o ciclo de busca, decodificação e execução, uma parte das instruções CHIP-8, a pilha de sub-rotinas e o desenho de sprites. O emulador ainda não tem teclado, temporizadores, som ou janela gráfica; ROMs que dependem desses recursos podem parar ao encontrar uma instrução não implementada.
+O núcleo implementa parte dos opcodes CHIP-8, a pilha, o desenho de sprites, uma janela SDL3 e entrada pelo teclado. Os timers DT e ST avançam em ticks de aproximadamente 60 Hz. O projeto inicializa um stream de áudio SDL3, mas ainda não gera amostras para o beep.
 
 ### Funcionalidades e próximos passos
 
 | Área | Implementado | Falta fazer |
 |---|---|---|
-| Máquina | Memória de 4 KB, registradores `V0`–`VF`, `I`, contador de programa e tela 64 × 32. | Completar a validação de limites e tratar falhas de leitura do contador de programa. |
-| Pilha | Pilha de 16 posições; `CALL`/`RET` retornam erro de overflow/underflow. | — |
-| Instruções | Conjunto listado na tabela abaixo, incluindo aritmética, saltos, desenho e operações de memória. | Implementar os opcodes restantes e conferir comportamentos de compatibilidade CHIP-8. |
-| ROM | Recebe o caminho da ROM como argumento; aceita arquivos de até 3.584 bytes. | Melhorar mensagens e tratamento de erros de arquivo. |
-| Tela | Desenha os pixels em uma janela SDL3. | Adicionar entrada de teclado. |
-| Temporização e som | Limita o ciclo a cerca de 60 atualizações por segundo; detecta status de underflow dos timers. | Completar a temporização CHIP-8 e implementar som. |
-| Validação | Há ROMs de teste no repositório. | Executar e validar as ROMs após implementar teclado, timers e opcodes restantes. |
+| Máquina | Memória de 4 KB, registradores V0–VF, I, contador de programa e tela 64 × 32. | Completar validações de limites e tratar falhas de leitura do contador de programa. |
+| Pilha | Pilha de 16 posições; CALL e RET detectam overflow e underflow. | — |
+| Instruções | Parte dos opcodes CHIP-8, incluindo teclado, temporizadores e memória. | Implementar os opcodes restantes e conferir compatibilidade. |
+| ROM | Carrega uma ROM por argumento; aceita até 3.584 bytes. | Melhorar mensagens e tratamento de erros de arquivo. |
+| Tela e teclado | Janela SDL3, eventos de fechamento e mapeamento das 16 teclas. | Corrigir a validação de EX9E/EXA1 e a liberação de FX0A. |
+| Temporização e som | DT e ST decrementam separadamente, saturam em zero e usam um acumulador de tempo. O stream de áudio SDL3 é aberto. | Gerar e enviar o tom enquanto ST for maior que zero. |
+| Integração contínua | GitHub Actions compila e publica executáveis separados para Windows x64 e Linux x64. | Automatizar testes de comportamento do núcleo e das ROMs. |
 
 ### Instruções implementadas
 
-`X` e `Y` indicam registradores, `NN` é um valor de 8 bits, `NNN` um endereço de 12 bits e `N` um valor de 4 bits.
+X e Y indicam registradores, NN é um valor de 8 bits, NNN é um endereço de 12 bits e N é um valor de 4 bits.
 
 | Opcode(s) | Comportamento |
 |---|---|
-| `00E0`, `00EE` | Limpa a tela; retorna de uma sub-rotina. |
-| `1NNN`, `2NNN` | Salta para `NNN`; chama uma sub-rotina em `NNN`. |
-| `3XNN`, `4XNN`, `5XY0`, `9XY0` | Pula a instrução seguinte conforme a comparação de registradores e valores. |
-| `6XNN`, `7XNN` | Carrega valor imediato em `VX`; soma valor imediato a `VX`. |
-| `8XY0`–`8XY7`, `8XYE` | Cópia, operações OR/AND/XOR, soma, subtração e deslocamentos. |
-| `ANNN`, `BNNN` | Define `I`; salta para `NNN + V0`. |
-| `CXNN` | Gera um valor aleatório e aplica a máscara `NN`. |
-| `DXYN` | Desenha sprite de `N` linhas usando os dados em `I`; registra colisão em `VF`. |
-| `FX1E` | Soma `VX` a `I`. |
-| `FX33`, `FX55`, `FX65` | Escreve os dígitos decimais de `VX` na memória; salva ou carrega registradores em memória. |
+| 00E0, 00EE | Limpa a tela; retorna de uma sub-rotina. |
+| 1NNN, 2NNN | Salta para NNN; chama uma sub-rotina em NNN. |
+| 3XNN, 4XNN, 5XY0, 9XY0 | Pula a instrução seguinte conforme a comparação. |
+| 6XNN, 7XNN | Carrega um imediato em VX; soma um imediato a VX. |
+| 8XY0–8XY7, 8XYE | Cópia, operações lógicas, soma, subtração e deslocamentos. |
+| ANNN, BNNN | Define I; salta para NNN + V0. |
+| CXNN | Gera um valor aleatório e aplica a máscara NN. |
+| DXYN | Desenha um sprite de N linhas e registra colisão em VF. |
+| EX9E, EXA1 | Pula a instrução seguinte conforme o estado da tecla indicada por VX. |
+| FX07 | Lê o delay timer DT em VX. |
+| FX0A | Aguarda uma tecla pressionada e grava seu índice em VX; ainda não aguarda a liberação da tecla. |
+| FX15, FX18 | Carrega VX em DT ou ST. |
+| FX1E | Soma VX a I. |
+| FX33, FX55, FX65 | Conversão BCD e transferência de registradores para ou da memória. |
 
-Os deslocamentos `8XY6` e `8XYE` copiam primeiro `VY` para `VX` e deslocam `VX`. As operações `FX55` e `FX65` também avançam `I` após transferir os registradores. O desenho para nas bordas da tela, sem voltar ao lado oposto.
+Os deslocamentos 8XY6 e 8XYE copiam primeiro VY para VX. FX55 e FX65 também avançam I após transferir os registradores. O desenho corta sprites nas bordas da tela.
 
 ## Como funciona
 
@@ -47,30 +51,44 @@ Os deslocamentos `8XY6` e `8XYE` copiam primeiro `VY` para `VX` e deslocam `VX`.
 
 ## Arquivos do projeto
 
-```text
+~~~text
 .
-├── IBM_Logo.ch8             # ROM de exemplo
-├── 1-chip8-logo.ch8          # Teste do logo CHIP-8 (Timendus)
-├── 3-corax+.ch8              # Teste de opcodes (Timendus)
-├── 4-flags.ch8               # Teste de flags (Timendus)
-├── 5-quirks.ch8              # Teste de diferenças de comportamento (Timendus)
-├── 6-keypad.ch8              # Teste de teclado (Timendus)
-├── 7-beep.ch8                # Teste de som (Timendus)
-├── 8-scrolling.ch8           # Teste de rolagem (Timendus)
+├── .github/
+│   └── workflows/
+│       └── ci.yml             # Compilação automática no GitHub Actions
+├── IBM_Logo.ch8               # ROM de exemplo
+├── 1-chip8-logo.ch8           # Teste de display (Timendus)
+├── 3-corax+.ch8               # Teste de opcodes (Timendus)
+├── 4-flags.ch8                # Teste de flags (Timendus)
+├── 5-quirks.ch8               # Teste de compatibilidade (Timendus)
+├── 6-keypad.ch8               # Teste de teclado (Timendus)
+├── 7-beep.ch8                 # Teste de som (Timendus)
+├── 8-scrolling.ch8            # Teste de rolagem (Timendus)
 ├── lib/
-│   ├── Emulador.h             # Estrutura, constantes, status e declarações
-│   └── Emulador.c             # Estado, execução, disassembler e saída no terminal
+│   ├── Emulador.h             # Estado e declarações do núcleo
+│   ├── Emulador.c             # Execução dos opcodes e timers
+│   ├── display.h              # Interface SDL3
+│   └── display.c              # Janela, desenho e entrada do keypad
 └── src/
     ├── main.c                 # Carregamento da ROM e ciclo principal
     ├── emulador               # Executável Linux incluído
     └── emulador.exe           # Executável Windows incluído
-```
+~~~
 
-As ROMs `6-keypad.ch8` e `7-beep.ch8` verificam recursos que ainda não estão implementados. As outras também podem depender de instruções ou detalhes de comportamento ausentes; a presença dos arquivos não significa que os testes já passem.
+A ROM 6-keypad.ch8 exercita a entrada. A ROM 7-beep.ch8 depende de som; como o projeto ainda não envia amostras ao stream, ela não deve produzir beep. A presença das ROMs não significa que todos os testes passem.
+
+## Baixar executáveis
+
+Os executáveis versionados também podem ser baixados diretamente:
+
+- [Linux x64](https://github.com/henriqueMN1153/Chip8Emulator/raw/refs/heads/master/src/emulador)
+- [Windows x64](https://github.com/henriqueMN1153/Chip8Emulator/raw/refs/heads/master/src/emulador.exe)
+
+Para baixar os pacotes gerados pela CI, abra as [execuções do workflow](https://github.com/henriqueMN1153/Chip8Emulator/actions/workflows/ci.yml), escolha a execução mais recente concluída com sucesso e baixe `emulador-linux-x64` ou `emulador-windows-x64` em **Artifacts**. O pacote Windows inclui `emulador.exe` e `SDL3.dll`; o executável Windows versionado acima precisa dessa DLL na mesma pasta. No Linux, o binário precisa da biblioteca SDL3 de runtime (`libSDL3.so.0`) instalada.
 
 ## Executar
 
-Passe o caminho da ROM como único argumento. Execute os comandos a partir da pasta `src`, onde estão os binários; os exemplos usam uma ROM que fica um nível acima.
+Passe o caminho da ROM como único argumento. Os comandos abaixo partem da pasta `src` do repositório; se baixar um artefato da CI, extraia o pacote e execute o binário na pasta extraída, passando o caminho da ROM como argumento.
 
 ### Linux
 
@@ -129,24 +147,17 @@ O [disassembler CHIP-8](https://github.com/otsuki1153/Disassembler-Model) é um 
 
 A definir.
 
-## Configurações de execução
+## Configuração de execução
 
-Ao iniciar, o programa solicita a configuração do emulador. Digite `1` para a configuração antiga ou `2` para a recente. Uma opção fora desse intervalo seleciona a configuração antiga. A ROM continua sendo informada como único argumento do programa; a configuração é escolhida interativamente depois que a ROM é aberta.
-
-| Configuração | Instruções por ciclo | Comportamento após desenho |
-|---|---:|---|
-| Antiga | 50 | Interrompe o ciclo de instruções assim que executa `DXYN`. |
-| Recente | 10 | Continua o ciclo até executar as instruções previstas ou ocorrer um erro. |
-
-A configuração antiga também zera `VF` após as operações `8XY1`, `8XY2` e `8XY3` (OR, AND e XOR). Na configuração recente, essas operações preservam o valor de `VF`, exceto quando `VF` é o próprio registrador de destino.
+O main.c atualmente define emu.legacy_mode como true. O antigo prompt de seleção está comentado, então o programa inicia sempre no modo legado: executa até 50 instruções por ciclo e encerra o lote após DXYN. Para voltar à seleção interativa ou permitir o modo recente, essa configuração precisa ser reintroduzida no código.
 
 ## Desenho de sprites
 
 A instrução `DXYN` limita as coordenadas iniciais aos limites da tela usando o resto da divisão por sua largura e altura (`64 × 32`). O sprite é desenhado pixel a pixel e as partes que ultrapassam as bordas direita ou inferior são cortadas; elas não reaparecem do outro lado. `VF` é zerado antes do desenho e passa a `1` quando um pixel já aceso é apagado, indicando colisão. A execução informa ao ciclo principal que um desenho foi realizado, o que encerra o ciclo da configuração antiga.
 
-## Limites da configuração interativa
+## Limitações atuais
 
-A seleção de modo é lida pelo terminal com `scanf`; o programa não recebe essa opção por argumento de linha de comando. A escolha determina quantas instruções são executadas por ciclo e alguns detalhes de compatibilidade, mas não implementa teclado físico ou som. Os ciclos também chamam a rotina de decremento dos temporizadores; isso não equivale a uma temporização calibrada em segundos ou à implementação de áudio.
+A seleção de modo não é feita pelo terminal; o modo legado está fixo no código. O áudio ainda não produz um tom, FX0A não aguarda a liberação da tecla e a validação de índice de EX9E e EXA1 precisa ser corrigida. A CI compila o programa, mas não abre a janela nem executa ROMs.
 
 ## Referência técnica do núcleo
 
@@ -163,11 +174,11 @@ A estrutura `Emulador`, declarada em `lib/Emulador.h`, reúne o estado completo 
 | `pilha` | 16 endereços (`uint16_t`) | Endereços de retorno das sub-rotinas. |
 | `posPilha` | 8 bits (`uint8_t`) | Próxima posição disponível na pilha. |
 | `tela` | 32 × 64 valores booleanos | Buffer monocromático de pixels. |
-| `teclas` | 16 valores booleanos | Estado lógico das teclas CHIP-8; o programa ainda não o alimenta por entrada física. |
+| `teclas` | 16 valores booleanos | Estado das teclas CHIP-8 atualizado pelos eventos da janela SDL3. |
 | `DT`, `ST` | 8 bits cada | Registradores de delay e sound timer. |
 | `legacy_mode` | booleano | Seleciona os detalhes de compatibilidade da configuração antiga. |
 
-`initEmulator` inicializa o contador de programa em `START_ADDR` (`0x200`), zera `I`, pilha, registradores, memória, tela e teclas, e começa com o modo antigo desativado. O carregador aceita ROMs de até 3.584 bytes, que cabem no intervalo de `0x200` até o fim da memória (`0xFFF`). A rotina também escreve o valor `1` no endereço `0x1FF`; o núcleo atual não declara uma tabela de fontes nessa região.
+`initEmulator` inicializa o contador de programa em `START_ADDR` (`0x200`), zera `I`, pilha, registradores, memória, tela e teclas, e começa com o modo antigo desativado; main.c depois fixa emu.legacy_mode como true. O carregador aceita ROMs de até 3.584 bytes, que cabem no intervalo de `0x200` até o fim da memória (`0xFFF`). A rotina também escreve o valor `1` no endereço `0x1FF`; o núcleo atual não declara uma tabela de fontes nessa região.
 
 ### Busca e decodificação
 
@@ -207,6 +218,7 @@ As rotinas de salto e de condição alteram o fluxo diretamente: `1NNN` e `BNNN`
 | `EX9E` | `SKP VX` | Pula uma instrução se a tecla de índice `VX` estiver marcada como pressionada. |
 | `EXA1` | `SKNP VX` | Pula uma instrução se a tecla de índice `VX` não estiver marcada como pressionada. |
 | `FX07` | `LD VX, DT` | Copia o delay timer para `VX`. |
+| FX0A | LD VX, K | Aguarda uma tecla pressionada e grava seu índice em VX; ainda não aguarda a liberação. |
 | `FX15` | `LD DT, VX` | Copia `VX` para o delay timer. |
 | `FX18` | `LD ST, VX` | Copia `VX` para o sound timer; não há geração de som. |
 | `FX1E` | `ADD I, VX` | Soma `VX` a `I`. |
@@ -218,7 +230,7 @@ As operações `FX55` e `FX65` avançam `I` em `X + 1` depois da transferência.
 
 ### Instruções reconhecidas apenas pelo disassembler
 
-`disassemble` formata mnemônicos para exibição, mas isso não significa que `execute` implemente a instrução. Por exemplo, `SYS NNN` é exibido para opcodes `0NNN`, porém o executor não implementa essa chamada e retorna `NOT_IMPLEMENTED`. O mesmo vale para `FX0A` (espera por tecla), `FX29` (endereço de fonte) e variantes de opcodes cujo padrão não aparece na tabela de instruções executadas. Ao encontrar uma dessas instruções, o ciclo imprime o opcode, o endereço e o mnemônico, marca erro e termina.
+disassemble formata mnemônicos para exibição, mas isso não significa que execute implemente a instrução. SYS NNN e FX29 ainda não estão implementados. Opcodes fora dos padrões listados acima também retornam NOT_IMPLEMENTED e encerram o ciclo.
 
 ### Memória e erros de limite
 
@@ -228,20 +240,40 @@ A busca verifica se há pelo menos dois bytes disponíveis antes de ler um opcod
 
 ### Temporizadores, teclado e saída
 
-O ciclo principal chama `decTimers` uma vez depois de cada lote de instruções: 50 instruções no modo antigo e 10 no recente. O ciclo é limitado a cerca de 60 atualizações por segundo. `decTimers` retorna um status se `DT` ou `ST` já estiverem em zero; os timers ainda não seguem a frequência CHIP-8 independente do ciclo. `FX07`, `FX15` e `FX18` permitem ler e escrever os campos, mas o timer de som não está ligado a uma saída de áudio.
+O loop mede o tempo com o contador de alta resolução da SDL e acumula os intervalos. A cada aproximadamente 1/60 de segundo, decTimers decrementa DT e ST separadamente; ambos permanecem em zero quando terminam. FX07 lê DT, FX15 carrega DT e FX18 carrega ST.
 
-As condições `EX9E` e `EXA1` consultam o vetor `teclas`, inicializado com todas as entradas falsas. Não há leitura de teclado no terminal ou janela para atualizar esse vetor. `FX0A`, que esperaria por uma tecla, retorna `NOT_IMPLEMENTED`.
+O keypad recebe KEY_DOWN e KEY_UP da janela SDL3. O mapeamento físico é 1 2 3 4 / Q W E R / A S D F / Z X C V para as teclas CHIP-8 1 2 3 C / 4 5 6 D / 7 8 9 E / A 0 B F. Ao perder o foco, o emulador limpa o estado das teclas.
 
-A tela emulada é representada por uma matriz booleana de 64 colunas por 32 linhas e desenhada em uma janela SDL3. Ainda não há leitura de teclado pela janela.
+EX9E e EXA1 consultam o vetor de teclas usando o valor armazenado em VX. A validação de limite ainda precisa verificar esse valor, pois o código atual confere o número do registrador. FX0A mantém o opcode pendente até detectar uma tecla pressionada, grava seu índice em VX e continua; ainda não espera que a tecla seja solta.
+
+O programa inicializa um SDL_AudioStream para reprodução, mas ainda não gera nem envia áudio. Portanto, ST funciona como timer, mas não controla um beep audível.
 
 ### Detalhes do carregamento da ROM
 
-O executável exige exatamente um argumento além do nome do programa: o caminho do arquivo ROM. Ele abre o arquivo em modo binário, mede seu tamanho, rejeita arquivos maiores que 3.584 bytes, retorna a posição de leitura ao início e copia os bytes para `memoria[0x200]`. O prompt de configuração aparece depois da abertura e da validação do tamanho do arquivo. Uma opção numérica diferente de `1` ou `2` seleciona o modo antigo; erros de leitura ou um arquivo inexistente encerram a inicialização com mensagem no terminal.
+O executável exige exatamente um argumento além do nome do programa: o caminho da ROM. Ele abre o arquivo em modo binário, mede seu tamanho, rejeita arquivos maiores que 3.584 bytes e copia os bytes para memoria[0x200]. Não há prompt de modo durante a inicialização. Erros de abertura ou leitura encerram a inicialização com uma mensagem no terminal.
 
 ### Construção e dependências
 
-O código usa a biblioteca padrão de C e depende da SDL3 para a janela gráfica. Os comandos de compilação acima partem da pasta `src` e compilam `main.c`, `../lib/Emulador.c` e `../lib/display.c`; os executáveis incluídos no repositório podem não refletir uma compilação mais recente do código-fonte.
+O projeto depende da SDL3. Os comandos partem da pasta src e compilam main.c, ../lib/Emulador.c e ../lib/display.c.
+
+Linux, com SDL3 e pkg-config instalados:
+
+~~~sh
+gcc -Wall -Wextra main.c ../lib/Emulador.c ../lib/display.c -o emulador $(pkg-config --cflags --libs sdl3)
+~~~
+
+Windows, no PowerShell com GCC e SDL3 do MSYS2 UCRT64:
+
+~~~powershell
+& 'C:\msys64\ucrt64\bin\gcc.exe' -Wall -Wextra main.c ..\lib\Emulador.c ..\lib\display.c '-IC:\msys64\ucrt64\include' '-LC:\msys64\ucrt64\lib' -lSDL3 -o emulador.exe
+~~~
+
+Ajuste os caminhos se o MSYS2 estiver instalado em outro local.
+
+### Integração contínua
+
+O workflow .github/workflows/ci.yml roda em pushes e pull requests. Ele compila versões separadas para Windows x64 (MSYS2 UCRT64) e Linux x64 (Ubuntu), instala as dependências SDL3 e publica artefatos independentes: emulador-windows-x64 (emulador.exe e SDL3.dll) e emulador-linux-x64 (emulador). Baixe os dois na seção Artifacts da execução do workflow no GitHub Actions. A verificação é de compilação; ela não abre a janela SDL nem executa as ROMs.
 
 ### Escopo dos arquivos de teste
 
-Os arquivos `1-chip8-logo.ch8`, `3-corax+.ch8`, `4-flags.ch8`, `5-quirks.ch8`, `6-keypad.ch8`, `7-beep.ch8` e `8-scrolling.ch8` são ROMs de referência para áreas diferentes: desenho e apresentação, opcodes, flags, diferenças de compatibilidade, teclado, som e rolagem. O conjunto presente no repositório não representa uma aprovação automática. Teclado, som, rolagem e alguns opcodes ainda não estão disponíveis, e os detalhes temporais e de compatibilidade não estão completos.
+As ROMs 1-chip8-logo.ch8, 3-corax+.ch8, 4-flags.ch8, 5-quirks.ch8, 6-keypad.ch8, 7-beep.ch8 e 8-scrolling.ch8 cobrem áreas diferentes. A CI atual confirma que o código compila; não representa aprovação automática dessas ROMs. Teclado, som e alguns opcodes ainda têm limitações descritas acima.

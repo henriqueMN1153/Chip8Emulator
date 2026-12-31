@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-windows:
+    name: Compila Windows com MSYS2 UCRT64
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sdl3
+
+      - name: Compila o emulador
+        working-directory: src
+        run: gcc -Wall -Wextra main.c ../lib/Emulador.c ../lib/display.c -I/ucrt64/include -L/ucrt64/lib -lSDL3 -o emulador.exe
+
+      - name: Prepara pacote Windows
+        working-directory: src
+        run: |
+          mkdir -p dist
+          cp emulador.exe /ucrt64/bin/SDL3.dll dist/
+
+      - name: Publica pacote Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulador-windows-x64
+          path: src/dist/
+          if-no-files-found: error
+
+  build-linux:
+    name: Compila Linux x64
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Instala GCC e SDL3
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes build-essential pkg-config libsdl3-dev
+
+      - name: Compila o emulador
+        working-directory: src
+        run: gcc -Wall -Wextra main.c ../lib/Emulador.c ../lib/display.c -o emulador $(pkg-config --cflags --libs sdl3)
+
+      - name: Publica executável Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulador-linux-x64
+          path: src/emulador
+          if-no-files-found: error
