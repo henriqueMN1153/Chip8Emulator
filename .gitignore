@@ -1,0 +1,23 @@
+﻿# Build artifacts
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.a
+*.lib
+
+# Build directories
+/build/
+/bin/
+
+# Local dependencies and SDKs
+/SDL3-3.4.22/
+
+# Editor settings
+/.vscode/
+
+# Operating system files
+Thumbs.db
+desktop.ini
+.DS_Store

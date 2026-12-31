@@ -19,6 +19,7 @@ void initEmulator(Emulador * param){
     param->DT = 0x0;
     param->ST = 0x0;
     param->legacy_mode = false;
+    param->running = true;
     memset(param->memoria, 0,sizeof(param->memoria));
     memset(param->regV, 0,sizeof(param->regV));
     memset(param->pilha, 0,sizeof(param->pilha));
@@ -74,6 +75,7 @@ void decode(uint16_t opcode, uint8_t nibble[4]){
 ExecuteStatus execute(Emulador * param, uint8_t nibble[4]){
     uint8_t NN = (nibble[2] << 4) | nibble[3];
     uint16_t NNN = (nibble[1] << 8) | (nibble[2] << 4) | nibble[3];
+    uint8_t tecla = param->regV[nibble[1]];
 
     switch (nibble[0]){
         case 0x0:{
@@ -292,15 +294,15 @@ ExecuteStatus execute(Emulador * param, uint8_t nibble[4]){
         }
         case 0xE:{
             if(nibble[2] == 0x9 && nibble[3] == 0xE){
-                if(nibble[1] >= 16) return KEYBOARD_OUT_OF_BOUNDS;
-                if(param->teclas[nibble[1]] == true){
+                if(nibble[1] >= KEYBOARD_LENGTH) return KEYBOARD_OUT_OF_BOUNDS;
+                if(param->teclas[tecla]){
                     incSysCount(param);
                 }
                 return OK;
                 // snprintf(retorno, 50, "SKP V%X",nibble[1]);
             } else if(nibble[2] == 0xA && nibble[3] == 0x1){
-                if(nibble[1] >= 16) return KEYBOARD_OUT_OF_BOUNDS;
-                if(param->teclas[nibble[1]] == false){
+                if(nibble[1] >= KEYBOARD_LENGTH) return KEYBOARD_OUT_OF_BOUNDS;
+                if(!param->teclas[tecla]){
                     incSysCount(param);
                 }
                 return OK;
@@ -318,7 +320,22 @@ ExecuteStatus execute(Emulador * param, uint8_t nibble[4]){
                     return OK;
                     // snprintf(retorno, 50, "LD V%X, DT",nibble[1]);
                 } else if(nibble[3] == 0xA){
-                    return NOT_IMPLEMENTED;
+                    int tecla = -1;
+
+                    for(int i = 0; i<KEYBOARD_LENGTH; i++){
+                        if(param->teclas[i]){
+                            tecla = i;
+                            break;
+                        }
+                    }
+
+                    if(tecla < 0){
+                        param->sysCount -= 2;
+                        return WAITING_FOR_KEY;
+                    }
+
+                    param->regV[nibble[1]] = (uint8_t)tecla;
+                    return OK;
                     // snprintf(retorno, 50, "LD V%X, K",nibble[1]);
                 } else{
                     return NOT_IMPLEMENTED;
@@ -582,12 +599,16 @@ void printScreen(Emulador * param){
 }   
 
 void decTimers(Emulador * param){
-    param->DT--;
-    param->ST--;
+    if(param->DT > 0){
+        param->DT--;
+    } 
+    if(param->ST > 0){
+        param->ST--;
+    } 
 }
 
 void runEmulator(Emulador * param, char * comando, uint16_t * opcode, uint8_t * nibble, uint16_t * sysCountStamp, ExecuteStatus * execStatus, bool * errorStatus){
-    cleanTerminal();
+    // cleanTerminal();
     *sysCountStamp = param->sysCount;
     if(!fetch(param, opcode))printf("Program Counter excedeu a memória");
     decode(*opcode, nibble);
@@ -615,11 +636,17 @@ void runEmulator(Emulador * param, char * comando, uint16_t * opcode, uint8_t * 
     }else if(*execStatus == KEYBOARD_OUT_OF_BOUNDS){
         printScreen(param);
         printf("\nErro de KEYBOARD_OUT_OF_BOUNDS: houve uma tentativa de acesso a um teclado inexistente");
+        *errorStatus = true;
     }
 
-    if(param->sysCount == *sysCountStamp) {
+    if(*execStatus != WAITING_FOR_KEY && param->sysCount == *sysCountStamp) {
+        printScreen(param);
         printf("\nErro de Jump to Yourself: houve uma tentativa de pulo a uma posição de contagem de sistema identica a atual");
         *errorStatus = true;
     }
-    printScreen(param);
+    // printScreen(param);
+}
+
+void stopEmulator(Emulador * param){
+    param->running = false;
 }
