@@ -16,7 +16,7 @@ O núcleo implementa parte dos opcodes CHIP-8, a pilha, o desenho de sprites, um
 | ROM | Carrega uma ROM por argumento; aceita até 3.584 bytes. | Melhorar mensagens e tratamento de erros de arquivo. |
 | Tela e teclado | Janela SDL3, eventos de fechamento e mapeamento das 16 teclas. | Corrigir a validação de EX9E/EXA1 e a liberação de FX0A. |
 | Temporização e som | DT e ST decrementam separadamente, saturam em zero e usam um acumulador de tempo. O beep é enviado ao stream SDL3 enquanto ST for maior que zero. | Conferir o comportamento em mais ROMs e dispositivos de áudio. |
-| Integração contínua | GitHub Actions compila e publica executáveis separados para Windows x64 e Linux x64. | Automatizar testes de comportamento do núcleo e das ROMs. |
+| Integração contínua | GitHub Actions compila para Windows x64 e Linux x64, executa os testes do núcleo e publica os executáveis. | Automatizar testes das ROMs. |
 
 ### Instruções implementadas
 
@@ -63,18 +63,22 @@ Os deslocamentos 8XY6 e 8XYE copiam primeiro VY para VX. FX55 e FX65 também ava
 ├── 5-quirks.ch8               # Teste de compatibilidade (Timendus)
 ├── 6-keypad.ch8               # Teste de teclado (Timendus)
 ├── 7-beep.ch8                 # Teste de som (Timendus)
+├── tetris.ch8                 # ROM jogável de Tetris para CHIP-8 clássico
+├── boas_praticas_emulacao.md  # Guia de práticas de desenvolvimento
 ├── lib/
 │   ├── Emulador.h             # Estado e declarações do núcleo
 │   ├── Emulador.c             # Execução dos opcodes e timers
 │   ├── display.h              # Interface SDL3
 │   └── display.c              # Janela, desenho e entrada do keypad
-└── src/
+├── src/
     ├── main.c                 # Carregamento da ROM e ciclo principal
     ├── emulador               # Executável Linux incluído
     └── emulador.exe           # Executável Windows incluído
+└── tests/
+    └── test_emulador.c        # Testes automatizados do núcleo
 ~~~
 
-A ROM 6-keypad.ch8 exercita a entrada. A ROM 7-beep.ch8 foi usada para conferir o beep e tocou normalmente. A presença das outras ROMs não significa que todos os testes passem.
+A ROM 6-keypad.ch8 exercita a entrada. A ROM 7-beep.ch8 foi usada para conferir o beep e tocou normalmente. A ROM tetris.ch8 é jogável com Q/E para mover, W para girar e S para descer. A presença das ROMs de teste não significa que todas passem.
 
 ## Baixar executáveis
 
@@ -156,7 +160,7 @@ A instrução `DXYN` limita as coordenadas iniciais aos limites da tela usando o
 
 ## Limitações atuais
 
-A seleção de modo não é feita pelo terminal; o modo legado está fixo no código. FX0A não aguarda a liberação da tecla e a validação de índice de EX9E e EXA1 precisa ser corrigida. O emulador não implementa extensões Super-CHIP, como os opcodes de scrolling. A CI compila o programa, mas não abre a janela nem executa ROMs.
+A seleção de modo não é feita pelo terminal; o modo legado está fixo no código. FX0A não aguarda a liberação da tecla e a validação de índice de EX9E e EXA1 precisa ser corrigida. O emulador não implementa extensões Super-CHIP, como os opcodes de scrolling. A CI compila o programa e roda os testes do núcleo, mas não abre a janela nem executa as ROMs.
 
 ## Referência técnica do núcleo
 
@@ -271,8 +275,8 @@ Ajuste os caminhos se o MSYS2 estiver instalado em outro local.
 
 ### Integração contínua
 
-O workflow .github/workflows/ci.yml roda em pushes e pull requests. Ele compila versões separadas para Windows x64 (MSYS2 UCRT64) e Linux x64 (Ubuntu), instala as dependências SDL3 e publica artefatos independentes: emulador-windows-x64 (emulador.exe e SDL3.dll) e emulador-linux-x64 (emulador). Baixe os dois na seção Artifacts da execução do workflow no GitHub Actions. A verificação é de compilação; ela não abre a janela SDL nem executa as ROMs.
+O workflow .github/workflows/ci.yml roda em pushes e pull requests. Em Windows x64 (MSYS2 UCRT64) e Linux x64 (Ubuntu), ele instala as dependências, compila o emulador, compila e executa `tests/test_emulador.c` e publica artefatos independentes: `emulador-windows-x64` (`emulador.exe` e `SDL3.dll`) e `emulador-linux-x64` (`emulador`). A CI não abre a janela SDL nem executa as ROMs.
 
 ### Escopo dos arquivos de teste
 
-As ROMs 1-chip8-logo.ch8, 3-corax+.ch8, 4-flags.ch8, 5-quirks.ch8, 6-keypad.ch8 e 7-beep.ch8 cobrem áreas diferentes. A CI atual confirma que o código compila; não representa aprovação automática dessas ROMs. Teclado e alguns opcodes ainda têm limitações descritas acima.
+As ROMs `1-chip8-logo.ch8`, `3-corax+.ch8`, `4-flags.ch8`, `5-quirks.ch8`, `6-keypad.ch8` e `7-beep.ch8` cobrem áreas diferentes. A ROM `tetris.ch8` é um jogo, não um teste da CI. Os testes automatizados do núcleo cobrem inicialização, busca e decodificação, temporizadores, FX18, soma com carry, limites da pilha e desenho com colisão. Eles não substituem a execução manual das ROMs; teclado e alguns opcodes ainda têm limitações descritas acima.
