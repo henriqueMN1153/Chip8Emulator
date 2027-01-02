@@ -1,10 +1,10 @@
 # CHIP-8 em C: [disassembler](https://github.com/otsuki1153/Disassembler-Model) e emulador
 
-Projeto de estudo sobre emulação CHIP-8, escrito em C. O programa carrega uma ROM indicada na linha de comando, executa as instruções implementadas e desenha a tela em uma janela SDL3. O projeto de disassembler ligado no título é separado deste emulador.
+Projeto de estudo sobre emulação CHIP-8 clássico, escrito em C. O foco é o conjunto clássico de instruções, sem extensões Super-CHIP. O programa carrega uma ROM indicada na linha de comando, executa as instruções implementadas, desenha a tela em uma janela SDL3 e reproduz um beep enquanto o sound timer está ativo. O projeto de disassembler ligado no título é separado deste emulador.
 
 ## Estado do projeto
 
-O núcleo implementa parte dos opcodes CHIP-8, a pilha, o desenho de sprites, uma janela SDL3 e entrada pelo teclado. Os timers DT e ST avançam em ticks de aproximadamente 60 Hz. O projeto inicializa um stream de áudio SDL3, mas ainda não gera amostras para o beep.
+O núcleo implementa parte dos opcodes CHIP-8, a pilha, o desenho de sprites, uma janela SDL3 e entrada pelo teclado. Os timers DT e ST avançam em ticks de aproximadamente 60 Hz. O áudio gera um tom enquanto ST for maior que zero.
 
 ### Funcionalidades e próximos passos
 
@@ -15,7 +15,7 @@ O núcleo implementa parte dos opcodes CHIP-8, a pilha, o desenho de sprites, um
 | Instruções | Parte dos opcodes CHIP-8, incluindo teclado, temporizadores e memória. | Implementar os opcodes restantes e conferir compatibilidade. |
 | ROM | Carrega uma ROM por argumento; aceita até 3.584 bytes. | Melhorar mensagens e tratamento de erros de arquivo. |
 | Tela e teclado | Janela SDL3, eventos de fechamento e mapeamento das 16 teclas. | Corrigir a validação de EX9E/EXA1 e a liberação de FX0A. |
-| Temporização e som | DT e ST decrementam separadamente, saturam em zero e usam um acumulador de tempo. O stream de áudio SDL3 é aberto. | Gerar e enviar o tom enquanto ST for maior que zero. |
+| Temporização e som | DT e ST decrementam separadamente, saturam em zero e usam um acumulador de tempo. O beep é enviado ao stream SDL3 enquanto ST for maior que zero. | Conferir o comportamento em mais ROMs e dispositivos de áudio. |
 | Integração contínua | GitHub Actions compila e publica executáveis separados para Windows x64 e Linux x64. | Automatizar testes de comportamento do núcleo e das ROMs. |
 
 ### Instruções implementadas
@@ -63,7 +63,6 @@ Os deslocamentos 8XY6 e 8XYE copiam primeiro VY para VX. FX55 e FX65 também ava
 ├── 5-quirks.ch8               # Teste de compatibilidade (Timendus)
 ├── 6-keypad.ch8               # Teste de teclado (Timendus)
 ├── 7-beep.ch8                 # Teste de som (Timendus)
-├── 8-scrolling.ch8            # Teste de rolagem (Timendus)
 ├── lib/
 │   ├── Emulador.h             # Estado e declarações do núcleo
 │   ├── Emulador.c             # Execução dos opcodes e timers
@@ -75,7 +74,7 @@ Os deslocamentos 8XY6 e 8XYE copiam primeiro VY para VX. FX55 e FX65 também ava
     └── emulador.exe           # Executável Windows incluído
 ~~~
 
-A ROM 6-keypad.ch8 exercita a entrada. A ROM 7-beep.ch8 depende de som; como o projeto ainda não envia amostras ao stream, ela não deve produzir beep. A presença das ROMs não significa que todos os testes passem.
+A ROM 6-keypad.ch8 exercita a entrada. A ROM 7-beep.ch8 foi usada para conferir o beep e tocou normalmente. A presença das outras ROMs não significa que todos os testes passem.
 
 ## Baixar executáveis
 
@@ -157,7 +156,7 @@ A instrução `DXYN` limita as coordenadas iniciais aos limites da tela usando o
 
 ## Limitações atuais
 
-A seleção de modo não é feita pelo terminal; o modo legado está fixo no código. O áudio ainda não produz um tom, FX0A não aguarda a liberação da tecla e a validação de índice de EX9E e EXA1 precisa ser corrigida. A CI compila o programa, mas não abre a janela nem executa ROMs.
+A seleção de modo não é feita pelo terminal; o modo legado está fixo no código. FX0A não aguarda a liberação da tecla e a validação de índice de EX9E e EXA1 precisa ser corrigida. O emulador não implementa extensões Super-CHIP, como os opcodes de scrolling. A CI compila o programa, mas não abre a janela nem executa ROMs.
 
 ## Referência técnica do núcleo
 
@@ -220,7 +219,7 @@ As rotinas de salto e de condição alteram o fluxo diretamente: `1NNN` e `BNNN`
 | `FX07` | `LD VX, DT` | Copia o delay timer para `VX`. |
 | FX0A | LD VX, K | Aguarda uma tecla pressionada e grava seu índice em VX; ainda não aguarda a liberação. |
 | `FX15` | `LD DT, VX` | Copia `VX` para o delay timer. |
-| `FX18` | `LD ST, VX` | Copia `VX` para o sound timer; não há geração de som. |
+| `FX18` | `LD ST, VX` | Copia `VX` para o sound timer; enquanto ST estiver ativo, o SDL reproduz um tom. |
 | `FX1E` | `ADD I, VX` | Soma `VX` a `I`. |
 | `FX33` | `LD B, VX` | Escreve centenas, dezenas e unidades decimais de `VX` em `I`, `I+1` e `I+2`. |
 | `FX55` | `LD [I], VX` | Salva `V0` até `VX` na memória a partir de `I`. |
@@ -246,7 +245,7 @@ O keypad recebe KEY_DOWN e KEY_UP da janela SDL3. O mapeamento físico é 1 2 3 
 
 EX9E e EXA1 consultam o vetor de teclas usando o valor armazenado em VX. A validação de limite ainda precisa verificar esse valor, pois o código atual confere o número do registrador. FX0A mantém o opcode pendente até detectar uma tecla pressionada, grava seu índice em VX e continua; ainda não espera que a tecla seja solta.
 
-O programa inicializa um SDL_AudioStream para reprodução, mas ainda não gera nem envia áudio. Portanto, ST funciona como timer, mas não controla um beep audível.
+O programa abre um SDL_AudioStream mono em ponto flutuante a 44.100 Hz. `buildSound` gera blocos de amostras de uma onda quadrada de 440 Hz, mantendo a fase entre blocos. Enquanto ST for maior que zero, `main.c` envia os blocos ao stream; quando ST chega a zero, limpa a fila de áudio. Se o stream não abrir, o emulador continua sem som.
 
 ### Detalhes do carregamento da ROM
 
@@ -276,4 +275,4 @@ O workflow .github/workflows/ci.yml roda em pushes e pull requests. Ele compila 
 
 ### Escopo dos arquivos de teste
 
-As ROMs 1-chip8-logo.ch8, 3-corax+.ch8, 4-flags.ch8, 5-quirks.ch8, 6-keypad.ch8, 7-beep.ch8 e 8-scrolling.ch8 cobrem áreas diferentes. A CI atual confirma que o código compila; não representa aprovação automática dessas ROMs. Teclado, som e alguns opcodes ainda têm limitações descritas acima.
+As ROMs 1-chip8-logo.ch8, 3-corax+.ch8, 4-flags.ch8, 5-quirks.ch8, 6-keypad.ch8 e 7-beep.ch8 cobrem áreas diferentes. A CI atual confirma que o código compila; não representa aprovação automática dessas ROMs. Teclado e alguns opcodes ainda têm limitações descritas acima.
