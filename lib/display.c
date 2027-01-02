@@ -110,3 +110,16 @@ void keyPadProcess(Emulador * param, SDL_Event * event){
         break;
     }
 }
+
+void buildSound(float * samples, double * phase){;
+
+    for(int i = 0; i < UNIT_RATE; i++){
+        samples[i] = *phase < PI ? AMPLITUDE : -AMPLITUDE;
+
+        *phase += PHASE_STEP;
+
+        if(*phase >= 2.0 * PI){
+            *phase -= 2.0 * PI;
+        }
+    }
+};

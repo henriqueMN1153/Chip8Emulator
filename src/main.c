@@ -85,11 +85,15 @@ int main(int argc, char *argv[]){
     
     emu.legacy_mode = true;
     
+    double phase = 0.0;
+    float samples[UNIT_RATE];
     char  comando[50]; 
     uint16_t opcode = 0x0;
     uint8_t nibble[4];
     uint16_t sysCountStamp = 0x0;
     ExecuteStatus execStatus = OK;
+
+    
     
     fseek(arquivo, 0, SEEK_SET);
     if(fread(&emu.memoria[START_ADDR], 1 , tamanho, arquivo) == tamanho){
@@ -127,6 +131,19 @@ int main(int argc, char *argv[]){
                     }
                 }
             }
+
+            if(audioStream != NULL){
+                if(emu.ST > 0){
+                    buildSound(samples, &phase);
+                    if(!SDL_PutAudioStreamData(audioStream, samples, sizeof(samples))){
+                        SDL_Log("Falha ao enviar áudio: %s", SDL_GetError());
+                    }
+    
+                } else{
+                    SDL_ClearAudioStream(audioStream);
+                }
+            }
+
             printDisplay(&emu, textura, renderer);
             uint64_t frameEnd = SDL_GetPerformanceCounter();
             double frameTime = (double)(frameEnd - frameStart) / freq;

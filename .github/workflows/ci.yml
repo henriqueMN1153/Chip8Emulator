@@ -24,6 +24,11 @@ jobs:
         working-directory: src
         run: gcc -Wall -Wextra main.c ../lib/Emulador.c ../lib/display.c -I/ucrt64/include -L/ucrt64/lib -lSDL3 -o emulador.exe
 
+      - name: Compila e executa testes do núcleo
+        run: |
+          gcc -Wall -Wextra tests/test_emulador.c lib/Emulador.c -o test-emulador.exe
+          ./test-emulador.exe
+
       - name: Prepara pacote Windows
         working-directory: src
         run: |
@@ -51,6 +56,11 @@ jobs:
       - name: Compila o emulador
         working-directory: src
         run: gcc -Wall -Wextra main.c ../lib/Emulador.c ../lib/display.c -o emulador $(pkg-config --cflags --libs sdl3)
+
+      - name: Compila e executa testes do núcleo
+        run: |
+          gcc -Wall -Wextra tests/test_emulador.c lib/Emulador.c -o test-emulador
+          ./test-emulador
 
       - name: Publica executável Linux
         uses: actions/upload-artifact@v4
